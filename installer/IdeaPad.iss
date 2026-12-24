@@ -1,6 +1,6 @@
-; Inno Setup installer for IdeaPad 0.1.0
+; Inno Setup installer for IdeaPad 0.1.1
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 
 [Setup]
