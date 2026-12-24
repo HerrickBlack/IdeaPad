@@ -1,18 +1,23 @@
-
-
-use cpui::{App, IconName, Options, Response, Sizing, Ui, Widget};
+use cpui::{App, Options, Response, Sizing, Ui, Widget};
 
 struct StatusBar<'a> {
     status: &'a str,
     format_label: &'a str,
+    word_count: usize,
     zoom: &'a mut f32,
 }
 
 impl<'a> StatusBar<'a> {
-    fn new(status: &'a str, format_label: &'a str, zoom: &'a mut f32) -> Self {
+    fn new(
+        status: &'a str,
+        format_label: &'a str,
+        word_count: usize,
+        zoom: &'a mut f32,
+    ) -> Self {
         Self {
             status,
             format_label,
+            word_count,
             zoom,
         }
     }
@@ -22,24 +27,19 @@ impl Widget for StatusBar<'_> {
     fn show(self, ui: &mut Ui<'_>) -> Response {
         ui.row()
             .w(Sizing::FILL)
-            .h(30.0)
-            .px(12.0)
+            .h(32.0)
+            .px(14.0)
             .gap(12.0)
+            .bg_surface()
             .children(|ui| {
-                // Left: status text
                 ui.text(self.status).text_sm().muted();
-
                 ui.spacer();
-
-                // Center: document format indicator
+                ui.text(format_args!("{} words", self.word_count))
+                    .text_sm()
+                    .muted();
                 ui.text(self.format_label).text_sm().muted();
-
-                ui.spacer();
-
-                // Right: zoom percentage + slider
                 let zoom_pct = (*self.zoom * 100.0).round() as i32;
                 ui.text(format_args!("{zoom_pct}%")).text_sm().muted();
-                // Replace `.slider(...)` if your Ui uses a different slider method name
                 ui.slider(self.zoom, 0.5..=2.0);
             });
 
@@ -50,6 +50,7 @@ impl Widget for StatusBar<'_> {
 #[derive(Default)]
 struct IdeaPad {
     draft: String,
+    preview_mode: bool,
     undo_stack: Vec<String>,
     redo_stack: Vec<String>,
     status: String,
@@ -60,7 +61,8 @@ struct IdeaPad {
 impl IdeaPad {
     fn new() -> Self {
         Self {
-            draft: String::new(),
+            draft: String::from("# My Idea\n\n- Key thought\n- Next step\n\n> Quick note"),
+            preview_mode: false,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             status: "Ready to Write".into(),
@@ -69,11 +71,21 @@ impl IdeaPad {
         }
     }
 
-    fn record_undo(&mut self) {
+    fn push_undo_snapshot(&mut self) {
         if self.undo_stack.last() != Some(&self.draft) {
             self.undo_stack.push(self.draft.clone());
             self.redo_stack.clear();
         }
+    }
+
+    fn insert_markdown(&mut self, snippet: &str, label: &str) {
+        self.push_undo_snapshot();
+        if !self.draft.is_empty() && !self.draft.ends_with('\n') && !self.draft.ends_with(' ') {
+            self.draft.push('\n');
+        }
+        self.draft.push_str(snippet);
+        self.preview_mode = false;
+        self.status = format!("Inserted {label}");
     }
 
     fn undo(&mut self) {
@@ -93,43 +105,123 @@ impl IdeaPad {
     }
 
     fn show_header(&self, ui: &mut Ui<'_>) {
-        ui.row().w(Sizing::FILL).h(32.0).px(12.0).children(|ui| {
-            ui.text("Build 1001. In-Dev").text_sm();
-        });
+        ui.row()
+            .w(Sizing::FILL)
+            .h(34.0)
+            .px(14.0)
+            .bg_surface()
+            .children(|ui| {
+                ui.text("IdeaPad Build 1003 Indev").text_sm();
+            });
     }
 
     fn show_toolbar(&mut self, ui: &mut Ui<'_>) {
         ui.row()
             .w(Sizing::FILL)
-            .h(36.0)
-            .px(12.0)
-            .gap(16.0)
+            .h(40.0)
+            .px(14.0)
+            .gap(10.0)
+            .bg_surface()
             .children(|ui| {
-                // Left-side file & export actions
-                if ui.button("Save").icon(IconName::Save).clicked() {
-                    self.status = "Saved idea".into();
+                if ui.button("Save").clicked() {
+                    self.status = "Saved Markdown idea".into();
                 }
-                if ui.button("Save As").icon(IconName::Save).clicked() {
-                    self.status = "Save As triggered".into();
+                if ui.button("Save As").clicked() {
+                    self.status = "Save As (.md) triggered".into();
                 }
-                if ui.button("Open").icon(IconName::FolderOpen).clicked() {
-                    self.status = "Open triggered".into();
+                if ui.button("Open").clicked() {
+                    self.status = "Open Markdown file triggered".into();
                 }
-                if ui.button("Export As PDF").icon(IconName::FileText).clicked() {
+                if ui.button("Export As PDF").clicked() {
                     self.status = "Export As PDF triggered".into();
                 }
 
                 ui.spacer();
 
-                // Right-side Undo / Redo group
-                ui.row().gap(4.0).children(|ui| {
-                    if ui.button("Undo").icon(IconName::Undo).icon_only().tooltip("Undo").clicked() {
+                if ui.switch(&mut self.preview_mode, "Preview").changed() {
+                    self.status = if self.preview_mode {
+                        "Switched to Markdown Preview".into()
+                    } else {
+                        "Switched to Markdown Editor".into()
+                    };
+                }
+
+                ui.row().gap(6.0).children(|ui| {
+                    if ui.button("Undo").clicked() {
                         self.undo();
                     }
-                    if ui.button("Redo").icon(IconName::Redo).icon_only().tooltip("Redo").clicked() {
+                    if ui.button("Redo").clicked() {
                         self.redo();
                     }
                 });
+            });
+    }
+
+    fn show_markdown_bar(&mut self, ui: &mut Ui<'_>) {
+        ui.row()
+            .w(Sizing::FILL)
+            .h(34.0)
+            .px(14.0)
+            .py(4.0)
+            .gap(6.0)
+            .bg_surface()
+            .children(|ui| {
+                if ui.button("# H1").clicked() {
+                    self.insert_markdown("# ", "heading");
+                }
+                if ui.button("**Bold**").clicked() {
+                    self.insert_markdown("****", "bold markers");
+                }
+                if ui.button("- List").clicked() {
+                    self.insert_markdown("- ", "list item");
+                }
+                if ui.button("> Quote").clicked() {
+                    self.insert_markdown("> ", "quote");
+                }
+                if ui.button("```Code```").clicked() {
+                    self.insert_markdown("```\n\n```", "code block");
+                }
+            });
+    }
+
+    fn show_preview(&self, ui: &mut Ui<'_>) {
+        ui.column()
+            .w(Sizing::FILL)
+            .h(Sizing::FILL)
+            .p(12.0)
+            .bg_surface()
+            .gap(6.0)
+            .children(|ui| {
+                let mut in_code_block = false;
+
+                for line in self.draft.lines() {
+                    let trimmed_start = line.trim_start();
+                    if trimmed_start.starts_with("```") {
+                        in_code_block = !in_code_block;
+                        continue;
+                    }
+
+                    if in_code_block {
+                        ui.text(line).text_sm().muted();
+                    } else if let Some(h3) = trimmed_start.strip_prefix("### ") {
+                        ui.text(h3);
+                    } else if let Some(h2) = trimmed_start.strip_prefix("## ") {
+                        ui.text(h2);
+                    } else if let Some(h1) = trimmed_start.strip_prefix("# ") {
+                        ui.text(h1);
+                    } else if let Some(item) = trimmed_start
+                        .strip_prefix("- ")
+                        .or_else(|| trimmed_start.strip_prefix("* "))
+                    {
+                        ui.text(format_args!("• {item}")).text_sm();
+                    } else if let Some(quote) = trimmed_start.strip_prefix("> ") {
+                        ui.text(format_args!("| {quote}")).text_sm().muted();
+                    } else if line.trim().is_empty() {
+                        ui.text("").text_sm();
+                    } else {
+                        ui.text(line).text_sm();
+                    }
+                }
             });
     }
 }
@@ -143,24 +235,32 @@ impl App for IdeaPad {
         ui.column().w(Sizing::FILL).h(Sizing::FILL).children(|ui| {
             self.show_header(ui);
             self.show_toolbar(ui);
+            self.show_markdown_bar(ui);
 
-            // Center writing area stretches across width and remaining height
+            // Dedicated gap and padding between the bars above and the editor/preview below
             ui.column()
                 .w(Sizing::FILL)
                 .h(Sizing::FILL)
-                .p(8.0)
+                .mt(8.0)
+                .p(12.0)
                 .children(|ui| {
-                    let before = self.draft.clone();
-                    let _ = ui.textarea(&mut self.draft).w(Sizing::FILL).h(Sizing::FILL);
-                    if self.draft != before && self.undo_stack.last() != Some(&before) {
-                        self.undo_stack.push(before);
-                        self.redo_stack.clear();
+                    if self.preview_mode {
+                        self.show_preview(ui);
+                    } else {
+                        let before = self.draft.clone();
+                        let _ = ui.textarea(&mut self.draft).w(Sizing::FILL).h(Sizing::FILL);
+                        if self.draft != before && self.undo_stack.last() != Some(&before) {
+                            self.undo_stack.push(before);
+                            self.redo_stack.clear();
+                        }
                     }
                 });
 
+            let words = self.draft.split_whitespace().count();
             ui.add(StatusBar::new(
                 &self.status,
                 &self.format_label,
+                words,
                 &mut self.zoom,
             ));
         });
@@ -168,5 +268,5 @@ impl App for IdeaPad {
 }
 
 fn main() -> Result<(), cpui::Error> {
-    cpui::run(Options::new("IdeaPad"), IdeaPad::new())
+    cpui::run(Options::default(), IdeaPad::new())
 }
