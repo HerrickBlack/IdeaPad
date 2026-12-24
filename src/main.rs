@@ -1,10 +1,13 @@
-use cpui::{App, FileDialog, IconName, Key, Options, Response, Shortcut, Sizing, Ui, Widget};
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+use cpui::{
+    App, Bitmap, FileDialog, IconName, Key, Options, Response, Shortcut, Sizing, Ui, Widget,
+};
 use printpdf::*;
 use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const BUILD_NUMBER: &str = "1008";
+const BUILD_NUMBER: &str = "1009";
 
 struct StatusBar<'a> {
     status: &'a str,
@@ -570,11 +573,13 @@ fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), cpui::Error> {
+    let icon = Bitmap::from_png(include_bytes!("../icon.png")).expect("embedded icon.png is valid");
     cpui::run(
         Options::new(format!(
             "IdeaPad v{APP_VERSION} — Build {BUILD_NUMBER} Indev"
         ))
-        .decorations(false),
+        .decorations(false)
+        .icon(icon),
         IdeaPad::new(),
     )
 }

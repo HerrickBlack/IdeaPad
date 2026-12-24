@@ -55,6 +55,19 @@ cargo build --release
 
 The release executable is generated under `target\release\`.
 
+## Create the Windows installer
+
+1. Install [Inno Setup 6 or 7](https://jrsoftware.org/isdl.php).
+2. From the repository root, run:
+
+   ```powershell
+   .\installer\build-release.ps1
+   ```
+
+The script builds `target\release\IdeaPad.exe` and creates `dist\IdeaPad-0.1.0-Setup.exe`.
+
+The installer project is [installer\IdeaPad.iss](installer/IdeaPad.iss). Update `AppVersion` and `Cargo.toml` together for later releases.
+
 ## PDF export
 
 Export As PDF opens a save dialog and converts the Markdown document into a styled PDF. The exporter preserves Markdown structure such as headings, paragraphs, lists, blockquotes, code blocks, and tables.
