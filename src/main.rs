@@ -1,4 +1,9 @@
-use cpui::{App, Options, Response, Sizing, Ui, Widget};
+use cpui::{
+    App,
+    IconName::{self, Heading1},
+    Options, Response, Sizing, Ui, Widget,
+    accesskit::Role::Heading,
+};
 
 struct StatusBar<'a> {
     status: &'a str,
@@ -8,12 +13,7 @@ struct StatusBar<'a> {
 }
 
 impl<'a> StatusBar<'a> {
-    fn new(
-        status: &'a str,
-        format_label: &'a str,
-        word_count: usize,
-        zoom: &'a mut f32,
-    ) -> Self {
+    fn new(status: &'a str, format_label: &'a str, word_count: usize, zoom: &'a mut f32) -> Self {
         Self {
             status,
             format_label,
@@ -111,7 +111,7 @@ impl IdeaPad {
             .px(14.0)
             .bg_surface()
             .children(|ui| {
-                ui.text("IdeaPad Build 1003 Indev").text_sm();
+                ui.text("IdeaPad Build 1004 Indev").text_sm();
             });
     }
 
@@ -123,16 +123,21 @@ impl IdeaPad {
             .gap(10.0)
             .bg_surface()
             .children(|ui| {
-                if ui.button("Save").clicked() {
+                if ui.button("Save").icon(IconName::Save).clicked() {
                     self.status = "Saved Markdown idea".into();
                 }
-                if ui.button("Save As").clicked() {
+                if ui.button("Save As").icon(IconName::Save).clicked() {
                     self.status = "Save As (.md) triggered".into();
                 }
-                if ui.button("Open").clicked() {
+                if ui.button("Open").icon(IconName::FolderOpen).clicked() {
                     self.status = "Open Markdown file triggered".into();
                 }
-                if ui.button("Export As PDF").clicked() {
+                if ui
+                    .button("Export As PDF")
+                    .icon(IconName::FileText)
+                    .tooltip("Export As PDF")
+                    .clicked()
+                {
                     self.status = "Export As PDF triggered".into();
                 }
 
@@ -147,10 +152,22 @@ impl IdeaPad {
                 }
 
                 ui.row().gap(6.0).children(|ui| {
-                    if ui.button("Undo").clicked() {
+                    if ui
+                        .button("Undo")
+                        .icon(IconName::Undo)
+                        .icon_only()
+                        .tooltip("Undo")
+                        .clicked()
+                    {
                         self.undo();
                     }
-                    if ui.button("Redo").clicked() {
+                    if ui
+                        .button("Redo")
+                        .icon(IconName::Redo)
+                        .icon_only()
+                        .tooltip("Redo")
+                        .clicked()
+                    {
                         self.redo();
                     }
                 });
@@ -166,19 +183,49 @@ impl IdeaPad {
             .gap(6.0)
             .bg_surface()
             .children(|ui| {
-                if ui.button("# H1").clicked() {
+                if ui
+                    .button("Heading 1")
+                    .icon(IconName::Heading1)
+                    .icon_only()
+                    .tooltip("Heading1")
+                    .clicked()
+                {
                     self.insert_markdown("# ", "heading");
                 }
-                if ui.button("**Bold**").clicked() {
+                if ui
+                    .button("Bold")
+                    .icon(IconName::Bold)
+                    .icon_only()
+                    .tooltip("Bold")
+                    .clicked()
+                {
                     self.insert_markdown("****", "bold markers");
                 }
-                if ui.button("- List").clicked() {
+                if ui
+                    .button("List")
+                    .icon(IconName::List)
+                    .icon_only()
+                    .tooltip("List")
+                    .clicked()
+                {
                     self.insert_markdown("- ", "list item");
                 }
-                if ui.button("> Quote").clicked() {
+                if ui
+                    .button("Quote")
+                    .icon(IconName::Quote)
+                    .icon_only()
+                    .tooltip("Quote")
+                    .clicked()
+                {
                     self.insert_markdown("> ", "quote");
                 }
-                if ui.button("```Code```").clicked() {
+                if ui
+                    .button("Code")
+                    .icon(IconName::Code)
+                    .icon_only()
+                    .tooltip("Code")
+                    .clicked()
+                {
                     self.insert_markdown("```\n\n```", "code block");
                 }
             });
