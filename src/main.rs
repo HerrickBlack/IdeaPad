@@ -1,9 +1,12 @@
 use cpui::{
     App,
-    IconName::{self, Heading1},
+    FileDialog,
+    IconName,
     Options, Response, Sizing, Ui, Widget,
-    accesskit::Role::Heading,
 };
+use printpdf::*;
+use pulldown_cmark::{Parser, html};
+use std::path::{Path, PathBuf};
 
 struct StatusBar<'a> {
     status: &'a str,
@@ -56,6 +59,7 @@ struct IdeaPad {
     status: String,
     format_label: String,
     zoom: f32,
+    current_path: Option<PathBuf>,
 }
 
 impl IdeaPad {
@@ -68,6 +72,7 @@ impl IdeaPad {
             status: "Ready to Write".into(),
             format_label: "Markdown (md)".into(),
             zoom: 1.0,
+            current_path: None,
         }
     }
 
@@ -111,7 +116,7 @@ impl IdeaPad {
             .px(14.0)
             .bg_surface()
             .children(|ui| {
-                ui.text("IdeaPad Build 1004 Indev").text_sm();
+                ui.text("IdeaPad Build 1005 Indev").text_sm();
             });
     }
 
@@ -124,13 +129,33 @@ impl IdeaPad {
             .bg_surface()
             .children(|ui| {
                 if ui.button("Save").icon(IconName::Save).clicked() {
-                    self.status = "Saved Markdown idea".into();
+                    if let Some(path) = self.current_path.clone() {
+                        match std::fs::write(&path, &self.draft) {
+                            Ok(_) => self.status = format!("Saved {}", path.display()),
+                            Err(error) => self.status = format!("Save failed: {error}"),
+                        }
+                    } else {
+                        ui.show_file_dialog(
+                            "save-as",
+                            FileDialog::save_file()
+                                .file_name("IdeaPad.md")
+                                .filter("Markdown", &["md"]),
+                        );
+                    }
                 }
                 if ui.button("Save As").icon(IconName::Save).clicked() {
-                    self.status = "Save As (.md) triggered".into();
+                    ui.show_file_dialog(
+                        "save-as",
+                        FileDialog::save_file()
+                            .file_name("IdeaPad.md")
+                            .filter("Markdown", &["md"]),
+                    );
                 }
                 if ui.button("Open").icon(IconName::FolderOpen).clicked() {
-                    self.status = "Open Markdown file triggered".into();
+                    ui.show_file_dialog(
+                        "open",
+                        FileDialog::open_file().filter("Markdown", &["md", "markdown", "txt"]),
+                    );
                 }
                 if ui
                     .button("Export As PDF")
@@ -138,7 +163,12 @@ impl IdeaPad {
                     .tooltip("Export As PDF")
                     .clicked()
                 {
-                    self.status = "Export As PDF triggered".into();
+                    ui.show_file_dialog(
+                        "export-pdf",
+                        FileDialog::save_file()
+                            .file_name("IdeaPad.pdf")
+                            .filter("PDF", &["pdf"]),
+                    );
                 }
 
                 ui.spacer();
@@ -279,6 +309,58 @@ impl App for IdeaPad {
             *self = Self::new();
         }
 
+        let open_path = ui
+            .file_dialog_result("open")
+            .and_then(|paths| paths.first())
+            .cloned();
+        if let Some(path) = open_path {
+            match std::fs::read_to_string(&path) {
+                Ok(draft) => {
+                    self.draft = draft;
+                    self.undo_stack.clear();
+                    self.redo_stack.clear();
+                    self.current_path = Some(path.clone());
+                    self.status = format!("Opened {}", path.display());
+                }
+                Err(error) => self.status = format!("Open failed: {error}"),
+            }
+        }
+
+        let save_as_path = ui
+            .file_dialog_result("save-as")
+            .and_then(|paths| paths.first())
+            .cloned();
+        if let Some(path) = save_as_path {
+            match std::fs::write(&path, &self.draft) {
+                Ok(_) => {
+                    self.current_path = Some(path.clone());
+                    self.status = format!("Saved {}", path.display());
+                }
+                Err(error) => self.status = format!("Save failed: {error}"),
+            }
+        }
+
+        let export_path = ui
+            .file_dialog_result("export-pdf")
+            .and_then(|paths| paths.first())
+            .cloned();
+        if let Some(path) = export_path {
+            let export_path = if path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
+            {
+                path
+            } else {
+                let mut file_name = path.as_os_str().to_os_string();
+                file_name.push(".pdf");
+                PathBuf::from(file_name)
+            };
+            match write_text_pdf(&export_path, &self.draft) {
+                Ok(_) => self.status = format!("Exported PDF {}", export_path.display()),
+                Err(error) => self.status = format!("PDF export failed: {error}"),
+            }
+        }
+
         ui.column().w(Sizing::FILL).h(Sizing::FILL).children(|ui| {
             self.show_header(ui);
             self.show_toolbar(ui);
@@ -290,6 +372,7 @@ impl App for IdeaPad {
                 .h(Sizing::FILL)
                 .mt(8.0)
                 .p(12.0)
+                .scale(self.zoom)
                 .children(|ui| {
                     if self.preview_mode {
                         self.show_preview(ui);
@@ -312,6 +395,43 @@ impl App for IdeaPad {
             ));
         });
     }
+}
+
+fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
+    let mut markdown_html = String::new();
+    html::push_html(&mut markdown_html, Parser::new(markdown));
+    let document_html = format!(
+        r#"<!doctype html><html><head><meta charset="utf-8"><style>
+        body {{ font-family: sans-serif; font-size: 11pt; line-height: 1.45; color: #222; margin: 18mm; }}
+        h1 {{ font-size: 24pt; margin: 18pt 0 8pt; }} h2 {{ font-size: 20pt; margin: 16pt 0 7pt; }}
+        h3 {{ font-size: 17pt; margin: 14pt 0 6pt; }} h4,h5,h6 {{ font-size: 13pt; margin: 12pt 0 5pt; }}
+        p {{ margin: 0 0 8pt; }} blockquote {{ margin: 8pt 0 8pt 16pt; padding-left: 10pt; border-left: 3pt solid #bbb; color: #555; }}
+        ul,ol {{ margin: 6pt 0 8pt 18pt; }} pre {{ background: #f4f4f4; padding: 8pt; font-family: monospace; white-space: pre-wrap; }}
+        code {{ font-family: monospace; background: #f4f4f4; }}
+        table {{ border-collapse: collapse; }} th,td {{ border: 1pt solid #999; padding: 4pt; }}
+        </style></head><body>{markdown_html}</body></html>"#
+    );
+
+    let options = GeneratePdfOptions {
+        page_width: Some(210.0),
+        page_height: Some(297.0),
+        margin_top: Some(18.0),
+        margin_right: Some(18.0),
+        margin_bottom: Some(18.0),
+        margin_left: Some(18.0),
+        ..Default::default()
+    };
+    let mut warnings = Vec::new();
+    let document = PdfDocument::from_html(
+        &document_html,
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &options,
+        &mut warnings,
+    )
+    .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error.to_string()))?;
+    let pdf = document.save(&PdfSaveOptions::default(), &mut warnings);
+    std::fs::write(path, pdf)
 }
 
 fn main() -> Result<(), cpui::Error> {
