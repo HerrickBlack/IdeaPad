@@ -8,7 +8,7 @@ use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const BUILD_NUMBER: &str = "1010";
+const BUILD_NUMBER: &str = "1011";
 
 #[derive(Clone, PartialEq, Eq)]
 enum PendingDocumentAction {
@@ -354,6 +354,18 @@ impl IdeaPad {
                 }
 
                 ui.row().gap(6.0).children(|ui| {
+                    if ui
+                        .button("Help")
+                        .icon(IconName::Info)
+                        .icon_only()
+                        .small()
+                        .ghost()
+                        .tooltip("Keyboard shortcuts (F1)")
+                        .clicked()
+                        || ui.key_pressed(Key::F1)
+                    {
+                        ui.open_dialog("shortcuts");
+                    }
                     if ui
                         .button("Undo")
                         .icon(IconName::Undo)
@@ -845,6 +857,30 @@ impl App for IdeaPad {
                     }
                 });
 
+            ui.dialog("shortcuts")
+                .title("Keyboard Shortcuts")
+                .children(|ui| {
+                    ui.column().w(460.0).p(18.0).gap(10.0).children(|ui| {
+                        ui.heading("Keyboard shortcuts");
+                        shortcut_row(ui, "New", "Ctrl+N");
+                        shortcut_row(ui, "Open", "Ctrl+O");
+                        shortcut_row(ui, "Save", "Ctrl+S");
+                        shortcut_row(ui, "Save As", "Ctrl+Shift+S");
+                        shortcut_row(ui, "Export PDF", "Ctrl+E");
+                        shortcut_row(ui, "Find / Replace", "Ctrl+F or Ctrl+H");
+                        shortcut_row(ui, "Preview", "Ctrl+P");
+                        shortcut_row(ui, "Undo", "Ctrl+Z");
+                        shortcut_row(ui, "Redo", "Ctrl+Y or Ctrl+Shift+Z");
+                        shortcut_row(ui, "Help", "F1");
+                        shortcut_row(ui, "Indent", "Tab");
+                        ui.row().justify_end().children(|ui| {
+                            if ui.button("Close").clicked() {
+                                ui.close_dialog("shortcuts");
+                            }
+                        });
+                    });
+                });
+
             ui.dialog("unsaved-document")
                 .title("Unsaved changes")
                 .children(|ui| {
@@ -979,6 +1015,13 @@ fn replace_all(app: &mut IdeaPad, _ui: &mut Ui<'_>) {
     } else {
         app.find_status = "No matches found".into();
     }
+}
+
+fn shortcut_row(ui: &mut Ui<'_>, action: &str, shortcut: &str) {
+    ui.row().w(Sizing::FILL).justify_between().children(|ui| {
+        ui.text(action).text_sm();
+        ui.text(shortcut).text_sm().muted();
+    });
 }
 
 fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
