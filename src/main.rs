@@ -1,9 +1,4 @@
-use cpui::{
-    App,
-    FileDialog,
-    IconName,
-    Options, Response, Sizing, Ui, Widget,
-};
+use cpui::{App, FileDialog, IconName, Options, Response, Sizing, Ui, Widget};
 use printpdf::*;
 use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
@@ -112,11 +107,48 @@ impl IdeaPad {
     fn show_header(&self, ui: &mut Ui<'_>) {
         ui.row()
             .w(Sizing::FILL)
-            .h(34.0)
+            .h(38.0)
             .px(14.0)
+            .drag_window()
             .bg_surface()
             .children(|ui| {
-                ui.text("IdeaPad Build 1005 Indev").text_sm();
+                ui.text("IdeaPad").text_sm();
+                ui.spacer();
+                ui.text("Build 1006 Indev").text_sm().muted();
+                ui.column().w(18.0).h(Sizing::FILL).children(|_| {});
+                if ui
+                    .button("Minimize")
+                    .icon(IconName::Minus)
+                    .icon_only()
+                    .tooltip("Minimize")
+                    .clicked()
+                {
+                    ui.minimize_window();
+                }
+                let maximized = ui.window_maximized();
+                if ui
+                    .button(if maximized { "Restore" } else { "Maximize" })
+                    .icon(if maximized {
+                        IconName::WindowRestore
+                    } else {
+                        IconName::WindowMaximize
+                    })
+                    .icon_only()
+                    .tooltip(if maximized { "Restore" } else { "Maximize" })
+                    .maximize_button()
+                    .clicked()
+                {
+                    ui.set_window_maximized(!maximized);
+                }
+                if ui
+                    .button("Close")
+                    .icon(IconName::Close)
+                    .icon_only()
+                    .tooltip("Close")
+                    .clicked()
+                {
+                    ui.request_close();
+                }
             });
     }
 
@@ -199,6 +231,15 @@ impl IdeaPad {
                         .clicked()
                     {
                         self.redo();
+                    }
+                    if ui
+                        .button("About")
+                        .icon(IconName::Info)
+                        .icon_only()
+                        .tooltip("About IdeaPad")
+                        .clicked()
+                    {
+                        ui.open_dialog("about");
                     }
                 });
             });
@@ -393,6 +434,15 @@ impl App for IdeaPad {
                 words,
                 &mut self.zoom,
             ));
+
+            ui.dialog("about").title("About IdeaPad").children(|ui| {
+                ui.heading("IdeaPad");
+                ui.text("Markdown editor");
+                ui.text("Build 1005 Indev").muted();
+                if ui.button("Close").clicked() {
+                    ui.close_dialog("about");
+                }
+            });
         });
     }
 }
@@ -435,5 +485,8 @@ fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), cpui::Error> {
-    cpui::run(Options::default(), IdeaPad::new())
+    cpui::run(
+        Options::new("IdeaPad — Build 1005 Indev").decorations(false),
+        IdeaPad::new(),
+    )
 }
