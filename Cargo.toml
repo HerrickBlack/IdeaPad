@@ -7,3 +7,6 @@ edition = "2024"
 cpui = "0.4.3"
 printpdf = "0.14.0"
 pulldown-cmark = "0.13.6"
+
+[patch.crates-io]
+cpui = { path = "vendor/cpui" }

@@ -1,7 +1,9 @@
-use cpui::{App, FileDialog, IconName, Options, Response, Sizing, Ui, Widget};
+use cpui::{App, FileDialog, IconName, Key, Options, Response, Shortcut, Sizing, Ui, Widget};
 use printpdf::*;
 use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
+
+const BUILD_NUMBER: &str = "1007";
 
 struct StatusBar<'a> {
     status: &'a str,
@@ -38,7 +40,7 @@ impl Widget for StatusBar<'_> {
                 ui.text(self.format_label).text_sm().muted();
                 let zoom_pct = (*self.zoom * 100.0).round() as i32;
                 ui.text(format_args!("{zoom_pct}%")).text_sm().muted();
-                ui.slider(self.zoom, 0.5..=2.0);
+                ui.slider(self.zoom, 0.5..=2.0).w(120.0);
             });
 
         ui.canvas(0, 0).paint(|_| {})
@@ -114,12 +116,16 @@ impl IdeaPad {
             .children(|ui| {
                 ui.text("IdeaPad").text_sm();
                 ui.spacer();
-                ui.text("Build 1006 Indev").text_sm().muted();
+                ui.text(format_args!("Build {BUILD_NUMBER} Indev"))
+                    .text_sm()
+                    .muted();
                 ui.column().w(18.0).h(Sizing::FILL).children(|_| {});
                 if ui
                     .button("Minimize")
                     .icon(IconName::Minus)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("Minimize")
                     .clicked()
                 {
@@ -135,6 +141,8 @@ impl IdeaPad {
                     })
                     .icon_only()
                     .tooltip(if maximized { "Restore" } else { "Maximize" })
+                    .small()
+                    .ghost()
                     .maximize_button()
                     .clicked()
                 {
@@ -144,6 +152,8 @@ impl IdeaPad {
                     .button("Close")
                     .icon(IconName::Close)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("Close")
                     .clicked()
                 {
@@ -160,7 +170,14 @@ impl IdeaPad {
             .gap(10.0)
             .bg_surface()
             .children(|ui| {
-                if ui.button("Save").icon(IconName::Save).clicked() {
+                if ui
+                    .button("Save")
+                    .icon(IconName::Save)
+                    .small()
+                    .tooltip("Save (Ctrl+S)")
+                    .clicked()
+                    || ui.shortcut_pressed(Shortcut::command('s'))
+                {
                     if let Some(path) = self.current_path.clone() {
                         match std::fs::write(&path, &self.draft) {
                             Ok(_) => self.status = format!("Saved {}", path.display()),
@@ -175,7 +192,14 @@ impl IdeaPad {
                         );
                     }
                 }
-                if ui.button("Save As").icon(IconName::Save).clicked() {
+                if ui
+                    .button("Save As")
+                    .icon(IconName::Save)
+                    .small()
+                    .tooltip("Save As (Ctrl+Shift+S)")
+                    .clicked()
+                    || ui.shortcut_pressed(Shortcut::command('s').shift())
+                {
                     ui.show_file_dialog(
                         "save-as",
                         FileDialog::save_file()
@@ -183,7 +207,14 @@ impl IdeaPad {
                             .filter("Markdown", &["md"]),
                     );
                 }
-                if ui.button("Open").icon(IconName::FolderOpen).clicked() {
+                if ui
+                    .button("Open")
+                    .icon(IconName::FolderOpen)
+                    .small()
+                    .tooltip("Open (Ctrl+O)")
+                    .clicked()
+                    || ui.shortcut_pressed(Shortcut::command('o'))
+                {
                     ui.show_file_dialog(
                         "open",
                         FileDialog::open_file().filter("Markdown", &["md", "markdown", "txt"]),
@@ -192,8 +223,10 @@ impl IdeaPad {
                 if ui
                     .button("Export As PDF")
                     .icon(IconName::FileText)
-                    .tooltip("Export As PDF")
+                    .small()
+                    .tooltip("Export As PDF (Ctrl+E)")
                     .clicked()
+                    || ui.shortcut_pressed(Shortcut::command('e'))
                 {
                     ui.show_file_dialog(
                         "export-pdf",
@@ -205,7 +238,12 @@ impl IdeaPad {
 
                 ui.spacer();
 
-                if ui.switch(&mut self.preview_mode, "Preview").changed() {
+                if ui.shortcut_pressed(Shortcut::command('p')) {
+                    self.preview_mode = !self.preview_mode;
+                }
+                if ui.switch(&mut self.preview_mode, "Preview").changed()
+                    || ui.shortcut_pressed(Shortcut::command('p'))
+                {
                     self.status = if self.preview_mode {
                         "Switched to Markdown Preview".into()
                     } else {
@@ -218,8 +256,11 @@ impl IdeaPad {
                         .button("Undo")
                         .icon(IconName::Undo)
                         .icon_only()
-                        .tooltip("Undo")
+                        .small()
+                        .ghost()
+                        .tooltip("Undo (Ctrl+Z)")
                         .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('z'))
                     {
                         self.undo();
                     }
@@ -227,8 +268,12 @@ impl IdeaPad {
                         .button("Redo")
                         .icon(IconName::Redo)
                         .icon_only()
-                        .tooltip("Redo")
+                        .small()
+                        .ghost()
+                        .tooltip("Redo (Ctrl+Y)")
                         .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('y'))
+                        || ui.shortcut_pressed(Shortcut::command('z').shift())
                     {
                         self.redo();
                     }
@@ -236,8 +281,11 @@ impl IdeaPad {
                         .button("About")
                         .icon(IconName::Info)
                         .icon_only()
-                        .tooltip("About IdeaPad")
+                        .small()
+                        .ghost()
+                        .tooltip("About IdeaPad (Ctrl+I)")
                         .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('i'))
                     {
                         ui.open_dialog("about");
                     }
@@ -258,6 +306,8 @@ impl IdeaPad {
                     .button("Heading 1")
                     .icon(IconName::Heading1)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("Heading1")
                     .clicked()
                 {
@@ -267,6 +317,8 @@ impl IdeaPad {
                     .button("Bold")
                     .icon(IconName::Bold)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("Bold")
                     .clicked()
                 {
@@ -276,6 +328,8 @@ impl IdeaPad {
                     .button("List")
                     .icon(IconName::List)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("List")
                     .clicked()
                 {
@@ -285,6 +339,8 @@ impl IdeaPad {
                     .button("Quote")
                     .icon(IconName::Quote)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("Quote")
                     .clicked()
                 {
@@ -294,6 +350,8 @@ impl IdeaPad {
                     .button("Code")
                     .icon(IconName::Code)
                     .icon_only()
+                    .small()
+                    .ghost()
                     .tooltip("Code")
                     .clicked()
                 {
@@ -412,14 +470,35 @@ impl App for IdeaPad {
                 .w(Sizing::FILL)
                 .h(Sizing::FILL)
                 .mt(8.0)
-                .p(12.0)
+                .p(10.0)
                 .scale(self.zoom)
                 .children(|ui| {
                     if self.preview_mode {
                         self.show_preview(ui);
                     } else {
                         let before = self.draft.clone();
-                        let _ = ui.textarea(&mut self.draft).w(Sizing::FILL).h(Sizing::FILL);
+                        let editor = ui
+                            .column()
+                            .w(Sizing::FILL)
+                            .h(Sizing::FILL)
+                            .bordered()
+                            .rounded_md()
+                            .p(2.0)
+                            .children_with_response(|ui| {
+                                ui.textarea(&mut self.draft)
+                                    .w(Sizing::FILL)
+                                    .h(Sizing::FILL)
+                                    .mono()
+                                    .no_wrap()
+                                    .response()
+                            })
+                            .1;
+                        if ui.key_pressed(Key::Tab)
+                            && let Some(selection) = ui.text_selection(&editor)
+                        {
+                            let range = selection.range();
+                            ui.replace_text(&editor, range, "    ");
+                        }
                         if self.draft != before && self.undo_stack.last() != Some(&before) {
                             self.undo_stack.push(before);
                             self.redo_stack.clear();
@@ -438,7 +517,7 @@ impl App for IdeaPad {
             ui.dialog("about").title("About IdeaPad").children(|ui| {
                 ui.heading("IdeaPad");
                 ui.text("Markdown editor");
-                ui.text("Build 1005 Indev").muted();
+                ui.text(format_args!("Build {BUILD_NUMBER} Indev")).muted();
                 if ui.button("Close").clicked() {
                     ui.close_dialog("about");
                 }
@@ -486,7 +565,7 @@ fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
 
 fn main() -> Result<(), cpui::Error> {
     cpui::run(
-        Options::new("IdeaPad — Build 1005 Indev").decorations(false),
+        Options::new(format!("IdeaPad — Build {BUILD_NUMBER} Indev")).decorations(false),
         IdeaPad::new(),
     )
 }
