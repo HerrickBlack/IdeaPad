@@ -2,6 +2,8 @@
 
 IdeaPad is a lightweight Markdown scratchpad for capturing ideas, notes, and feature drafts. It combines a focused editing experience with Markdown preview and styled PDF export.
 
+> Current release: **v0.1.0**
+>
 > Current in-development build: **1007**
 
 ## Features

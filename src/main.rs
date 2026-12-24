@@ -3,7 +3,8 @@ use printpdf::*;
 use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
 
-const BUILD_NUMBER: &str = "1007";
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const BUILD_NUMBER: &str = "1008";
 
 struct StatusBar<'a> {
     status: &'a str,
@@ -116,7 +117,7 @@ impl IdeaPad {
             .children(|ui| {
                 ui.text("IdeaPad").text_sm();
                 ui.spacer();
-                ui.text(format_args!("Build {BUILD_NUMBER} Indev"))
+                ui.text(format_args!("v{APP_VERSION} · Build {BUILD_NUMBER} Indev"))
                     .text_sm()
                     .muted();
                 ui.column().w(18.0).h(Sizing::FILL).children(|_| {});
@@ -517,7 +518,12 @@ impl App for IdeaPad {
             ui.dialog("about").title("About IdeaPad").children(|ui| {
                 ui.heading("IdeaPad");
                 ui.text("Markdown editor");
-                ui.text(format_args!("Build {BUILD_NUMBER} Indev")).muted();
+                ui.text(format_args!("Version {APP_VERSION}"))
+                    .text_sm()
+                    .muted();
+                ui.text(format_args!("Build {BUILD_NUMBER} Indev"))
+                    .text_sm()
+                    .muted();
                 if ui.button("Close").clicked() {
                     ui.close_dialog("about");
                 }
@@ -565,7 +571,10 @@ fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
 
 fn main() -> Result<(), cpui::Error> {
     cpui::run(
-        Options::new(format!("IdeaPad — Build {BUILD_NUMBER} Indev")).decorations(false),
+        Options::new(format!(
+            "IdeaPad v{APP_VERSION} — Build {BUILD_NUMBER} Indev"
+        ))
+        .decorations(false),
         IdeaPad::new(),
     )
 }
