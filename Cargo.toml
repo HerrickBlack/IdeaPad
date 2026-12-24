@@ -10,3 +10,6 @@ pulldown-cmark = "0.13.6"
 
 [patch.crates-io]
 cpui = { path = "vendor/cpui" }
+
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"
