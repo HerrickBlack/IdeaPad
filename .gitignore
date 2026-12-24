@@ -16,6 +16,3 @@
 .idea/
 *.user
 *.suo
-
-# Local development roadmap
-/ROADMAP.md
