@@ -4,9 +4,11 @@ IdeaPad is a lightweight Markdown scratchpad for capturing ideas, notes, and fea
 
 
 
-<img width="877" height="657" alt="image" src="https://github.com/user-attachments/assets/6c46ba38-f472-4db1-8f7f-5ca2b2fc8bc5" />
+<img width="1284" height="795" alt="image" src="https://github.com/user-attachments/assets/f7e8cba7-af48-42cc-87dd-83c07df89483" />
 
-<img width="877" height="657" alt="image" src="https://github.com/user-attachments/assets/a5ba1977-e6dc-4a60-b446-dbea00fcbd86" />
+
+<img width="1284" height="795" alt="image" src="https://github.com/user-attachments/assets/5c6fd088-6768-4294-b823-3d0800a5d1c1" />
+
 
 
 
