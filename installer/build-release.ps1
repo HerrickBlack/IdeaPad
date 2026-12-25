@@ -3,14 +3,21 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $pngIcon = Join-Path $repoRoot "icon.png"
 $icoIcon = Join-Path $repoRoot "icon.ico"
+$png256Icon = Join-Path $repoRoot "icon-256.png"
 
-if (-not (Test-Path $icoIcon)) {
+if (-not (Test-Path $icoIcon) -or -not (Test-Path $png256Icon)) {
     $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
     if (-not $ffmpeg) {
         throw "icon.ico is missing and ffmpeg was not found to convert icon.png."
     }
     if (-not (Test-Path $pngIcon)) {
         throw "icon.png was not found at $pngIcon"
+    }
+    & $ffmpeg.Source -y -i $pngIcon -frames:v 1 `
+        -vf "scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2" `
+        -update 1 $png256Icon
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $png256Icon)) {
+        throw "Could not create icon-256.png."
     }
     & $ffmpeg.Source -y -i $pngIcon -frames:v 1 `
         -vf "scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2" `

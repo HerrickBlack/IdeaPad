@@ -1,6 +1,6 @@
 [package]
 name = "IdeaPad"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 
 [dependencies]
@@ -13,3 +13,9 @@ cpui = { path = "vendor/cpui" }
 
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
