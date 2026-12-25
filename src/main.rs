@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const BUILD_NUMBER: &str = "1011";
+const BUILD_TYPE: &str = "Release";
 
 #[derive(Clone, PartialEq, Eq)]
 enum PendingDocumentAction {
@@ -185,9 +186,11 @@ impl IdeaPad {
                     ui.text("Unsaved").text_sm().muted();
                 }
                 ui.spacer();
-                ui.text(format_args!("v{APP_VERSION} · Build {BUILD_NUMBER} Indev"))
-                    .text_sm()
-                    .muted();
+                ui.text(format_args!(
+                    "v{APP_VERSION} · Build {BUILD_NUMBER} {BUILD_TYPE}"
+                ))
+                .text_sm()
+                .muted();
                 ui.column().w(18.0).h(Sizing::FILL).children(|_| {});
                 if ui
                     .button("Minimize")
@@ -768,7 +771,7 @@ impl App for IdeaPad {
                 ui.text(format_args!("Version {APP_VERSION}"))
                     .text_sm()
                     .muted();
-                ui.text(format_args!("Build {BUILD_NUMBER} Indev"))
+                ui.text(format_args!("Build {BUILD_NUMBER} {BUILD_TYPE}"))
                     .text_sm()
                     .muted();
                 if ui.button("Close").clicked() {
@@ -1065,7 +1068,7 @@ fn main() -> Result<(), cpui::Error> {
     let icon = Bitmap::from_png(include_bytes!("../icon.png")).expect("embedded icon.png is valid");
     cpui::run(
         Options::new(format!(
-            "IdeaPad v{APP_VERSION} — Build {BUILD_NUMBER} Indev"
+            "IdeaPad v{APP_VERSION} — Build {BUILD_NUMBER} {BUILD_TYPE}"
         ))
         .decorations(false)
         .icon(icon),
