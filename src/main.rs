@@ -8,7 +8,7 @@ use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const BUILD_NUMBER: &str = "1011";
+const BUILD_NUMBER: &str = "1014";
 const BUILD_TYPE: &str = "Release";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -78,6 +78,7 @@ struct IdeaPad {
     close_confirming: bool,
     pending_document_action: Option<PendingDocumentAction>,
     recent_paths: Vec<PathBuf>,
+    pending_close: bool,
 }
 
 impl IdeaPad {
@@ -100,6 +101,7 @@ impl IdeaPad {
             close_confirming: false,
             pending_document_action: None,
             recent_paths: load_recent_paths(),
+            pending_close: false,
         }
     }
 
@@ -107,6 +109,7 @@ impl IdeaPad {
         self.draft != self.baseline_draft
     }
 
+    // Starts a clean document while preserving the baseline used for unsaved-state detection.
     fn new_document(&mut self) {
         self.draft.clear();
         self.baseline_draft.clear();
@@ -118,6 +121,7 @@ impl IdeaPad {
     }
 
     fn add_recent(&mut self, path: &Path) {
+        // Keep the most recent documents unique and bounded, both in memory and on disk.
         self.recent_paths.retain(|recent| recent != path);
         self.recent_paths.insert(0, path.to_path_buf());
         self.recent_paths.truncate(8);
@@ -237,44 +241,65 @@ impl IdeaPad {
     fn show_toolbar(&mut self, ui: &mut Ui<'_>) {
         ui.row()
             .w(Sizing::FILL)
-            .h(40.0)
-            .px(14.0)
-            .gap(10.0)
+            .h(44.0)
+            .px(12.0)
+            .gap(8.0)
+            .items_center()
             .bg_surface()
             .children(|ui| {
-                if ui
-                    .button("New")
-                    .icon(IconName::FileText)
-                    .small()
-                    .tooltip("New document")
-                    .clicked()
-                    || ui.shortcut_pressed(Shortcut::command('n'))
-                {
-                    if self.is_dirty() {
-                        self.pending_document_action = Some(PendingDocumentAction::New);
-                        ui.open_dialog("unsaved-document");
-                    } else {
-                        self.new_document();
-                    }
-                }
-                if ui
-                    .button("Save")
-                    .icon(IconName::Save)
-                    .small()
-                    .tooltip("Save (Ctrl+S)")
-                    .clicked()
-                    || ui.shortcut_pressed(Shortcut::command('s'))
-                {
-                    if let Some(path) = self.current_path.clone() {
-                        match std::fs::write(&path, &self.draft) {
-                            Ok(_) => {
-                                self.baseline_draft = self.draft.clone();
-                                self.add_recent(&path);
-                                self.status = format!("Saved {}", path.display());
-                            }
-                            Err(error) => self.status = format!("Save failed: {error}"),
+                ui.row().gap(4.0).children(|ui| {
+                    if ui
+                        .button("New")
+                        .icon(IconName::FileText)
+                        .small()
+                        .ghost()
+                        .tooltip("New document (Ctrl+N)")
+                        .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('n'))
+                    {
+                        if self.is_dirty() {
+                            self.pending_document_action = Some(PendingDocumentAction::New);
+                            ui.open_dialog("unsaved-document");
+                        } else {
+                            self.new_document();
                         }
-                    } else {
+                    }
+                    if ui
+                        .button("Save")
+                        .icon(IconName::Save)
+                        .small()
+                        .ghost()
+                        .tooltip("Save (Ctrl+S)")
+                        .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('s'))
+                    {
+                        if let Some(path) = self.current_path.clone() {
+                            match std::fs::write(&path, &self.draft) {
+                                Ok(_) => {
+                                    self.baseline_draft = self.draft.clone();
+                                    self.add_recent(&path);
+                                    self.status = format!("Saved {}", path.display());
+                                }
+                                Err(error) => self.status = format!("Save failed: {error}"),
+                            }
+                        } else {
+                            ui.show_file_dialog(
+                                "save-as",
+                                FileDialog::save_file()
+                                    .file_name("IdeaPad.md")
+                                    .filter("Markdown", &["md"]),
+                            );
+                        }
+                    }
+                    if ui
+                        .button("Save As")
+                        .icon(IconName::Save)
+                        .small()
+                        .ghost()
+                        .tooltip("Save As (Ctrl+Shift+S)")
+                        .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('s').shift())
+                    {
                         ui.show_file_dialog(
                             "save-as",
                             FileDialog::save_file()
@@ -282,81 +307,84 @@ impl IdeaPad {
                                 .filter("Markdown", &["md"]),
                         );
                     }
-                }
-                if ui
-                    .button("Save As")
-                    .icon(IconName::Save)
-                    .small()
-                    .tooltip("Save As (Ctrl+Shift+S)")
-                    .clicked()
-                    || ui.shortcut_pressed(Shortcut::command('s').shift())
-                {
-                    ui.show_file_dialog(
-                        "save-as",
-                        FileDialog::save_file()
-                            .file_name("IdeaPad.md")
-                            .filter("Markdown", &["md"]),
-                    );
-                }
-                if ui
-                    .button("Open")
-                    .icon(IconName::FolderOpen)
-                    .small()
-                    .tooltip("Open (Ctrl+O)")
-                    .clicked()
-                    || ui.shortcut_pressed(Shortcut::command('o'))
-                {
-                    if self.is_dirty() {
-                        self.pending_document_action = Some(PendingDocumentAction::Open);
-                        ui.open_dialog("unsaved-document");
-                    } else {
-                        ui.show_file_dialog(
-                            "open",
-                            FileDialog::open_file().filter("Markdown", &["md", "markdown", "txt"]),
-                        );
+                    if ui
+                        .button("Open")
+                        .icon(IconName::FolderOpen)
+                        .small()
+                        .ghost()
+                        .tooltip("Open (Ctrl+O)")
+                        .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('o'))
+                    {
+                        if self.is_dirty() {
+                            self.pending_document_action = Some(PendingDocumentAction::Open);
+                            ui.open_dialog("unsaved-document");
+                        } else {
+                            ui.show_file_dialog(
+                                "open",
+                                FileDialog::open_file()
+                                    .filter("Markdown", &["md", "markdown", "txt"]),
+                            );
+                        }
                     }
-                }
-                if ui
-                    .button("Recent")
-                    .icon(IconName::History)
-                    .small()
-                    .tooltip("Recent documents")
-                    .clicked()
-                {
-                    ui.open_dialog("recent");
-                }
-                if ui
-                    .button("Export As PDF")
-                    .icon(IconName::FileText)
-                    .small()
-                    .tooltip("Export As PDF (Ctrl+E)")
-                    .clicked()
-                    || ui.shortcut_pressed(Shortcut::command('e'))
-                {
-                    ui.show_file_dialog(
-                        "export-pdf",
-                        FileDialog::save_file()
-                            .file_name("IdeaPad.pdf")
-                            .filter("PDF", &["pdf"]),
-                    );
-                }
+                    if ui
+                        .button("Recent")
+                        .icon(IconName::History)
+                        .small()
+                        .ghost()
+                        .tooltip("Recent documents")
+                        .clicked()
+                    {
+                        ui.open_dialog("recent");
+                    }
+                });
 
                 ui.spacer();
 
-                if ui.shortcut_pressed(Shortcut::command('p')) {
-                    self.preview_mode = !self.preview_mode;
-                }
-                if ui.switch(&mut self.preview_mode, "Preview").changed()
-                    || ui.shortcut_pressed(Shortcut::command('p'))
-                {
-                    self.status = if self.preview_mode {
-                        "Switched to Markdown Preview".into()
-                    } else {
-                        "Switched to Markdown Editor".into()
-                    };
-                }
+                ui.row().gap(4.0).children(|ui| {
+                    if ui
+                        .button("Find")
+                        .icon(IconName::Search)
+                        .small()
+                        .ghost()
+                        .tooltip("Find and replace (Ctrl+F)")
+                        .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('f'))
+                        || ui.shortcut_pressed(Shortcut::command('h'))
+                    {
+                        ui.open_dialog("find");
+                    }
+                    if ui.shortcut_pressed(Shortcut::command('p')) {
+                        self.preview_mode = !self.preview_mode;
+                    }
+                    if ui.switch(&mut self.preview_mode, "Preview").changed()
+                        || ui.shortcut_pressed(Shortcut::command('p'))
+                    {
+                        self.status = if self.preview_mode {
+                            "Switched to Markdown Preview".into()
+                        } else {
+                            "Switched to Markdown Editor".into()
+                        };
+                    }
+                });
 
-                ui.row().gap(6.0).children(|ui| {
+                ui.row().gap(4.0).children(|ui| {
+                    if ui
+                        .button("Export PDF")
+                        .icon(IconName::FileText)
+                        .small()
+                        .ghost()
+                        .tooltip("Export As PDF (Ctrl+E)")
+                        .clicked()
+                        || ui.shortcut_pressed(Shortcut::command('e'))
+                    {
+                        ui.show_file_dialog(
+                            "export-pdf",
+                            FileDialog::save_file()
+                                .file_name("IdeaPad.pdf")
+                                .filter("PDF", &["pdf"]),
+                        );
+                    }
                     if ui
                         .button("Help")
                         .icon(IconName::Info)
@@ -521,36 +549,48 @@ impl IdeaPad {
                             ui.text(preview_inline(h2)).font_bold();
                         } else if let Some(h3) = trimmed.strip_prefix("### ") {
                             ui.text(preview_inline(h3)).font_semibold();
+                        } else if let Some(h4) = trimmed.strip_prefix("#### ") {
+                            ui.text(preview_inline(h4)).font_bold();
+                        } else if let Some(h5) = trimmed.strip_prefix("##### ") {
+                            ui.text(preview_inline(h5)).font_medium();
+                        } else if let Some(h6) = trimmed.strip_prefix("###### ") {
+                            ui.text(preview_inline(h6)).text_sm().font_medium();
+                        } else if is_horizontal_rule(trimmed) {
+                            ui.column().w(Sizing::FILL).h(1.0).bg_muted();
                         } else if let Some(item) = trimmed
                             .strip_prefix("- ")
                             .or_else(|| trimmed.strip_prefix("* "))
                         {
                             ui.text(format_args!("• {}", preview_inline(item)))
                                 .text_sm();
+                        } else if let Some((number, item)) = ordered_list_item(trimmed) {
+                            ui.text(format_args!("{number}. {}", preview_inline(item)))
+                                .text_sm();
                         } else if let Some(quote) = trimmed.strip_prefix("> ") {
                             ui.text(format_args!("“{}”", preview_inline(quote)))
                                 .text_sm()
                                 .muted();
-                        } else if trimmed.contains('|')
-                            && !trimmed.split('|').all(|cell| {
-                                cell.trim().chars().all(|c| c == '-' || c.is_whitespace())
-                            })
-                        {
-                            ui.text(format_args!(
-                                "│ {}",
-                                trimmed
-                                    .split('|')
-                                    .filter_map(|cell| {
-                                        let cell = cell.trim();
-                                        (!cell.is_empty()).then_some(cell)
-                                    })
-                                    .collect::<Vec<_>>()
-                                    .join(" │ ")
-                            ))
-                            .mono();
+                        } else if trimmed.contains('|') && is_table_row(trimmed) {
+                            ui.row().w(Sizing::FILL).gap(8.0).children(|ui| {
+                                for cell in table_cells(trimmed) {
+                                    ui.text(preview_inline(cell)).text_sm().mono();
+                                }
+                            });
                         } else {
                             ui.text(preview_inline(line)).text_sm();
                         }
+                    }
+
+                    // Keep an unterminated opening fence useful instead of silently dropping its code.
+                    if in_code_block && !code.is_empty() {
+                        ui.column()
+                            .w(Sizing::FILL)
+                            .p(10.0)
+                            .bg_muted()
+                            .rounded_md()
+                            .children(|ui| {
+                                ui.text(code.trim_end()).mono();
+                            });
                     }
                 });
             });
@@ -559,10 +599,11 @@ impl IdeaPad {
 
 fn preview_inline(text: &str) -> String {
     let text = text
+        .replace("***", "")
         .replace("**", "")
         .replace("__", "")
         .replace('*', "")
-        .replace('_', " ");
+        .replace('_', "");
     let mut output = String::new();
     let mut rest = text.as_str();
     while let Some(open) = rest.find('[') {
@@ -586,7 +627,37 @@ fn preview_inline(text: &str) -> String {
     output
 }
 
+fn ordered_list_item(text: &str) -> Option<(usize, &str)> {
+    let dot = text.find('.')?;
+    let number = text[..dot].parse().ok()?;
+    let item = text[dot + 1..].trim_start();
+    (!item.is_empty()).then_some((number, item))
+}
+
+fn is_horizontal_rule(text: &str) -> bool {
+    // Markdown horizontal rules use at least three of -, *, or _ characters (spaces allowed).
+    let text = text.replace(' ', "");
+    text.len() >= 3 && text.chars().all(|c| matches!(c, '-' | '*' | '_'))
+}
+
+fn is_table_row(text: &str) -> bool {
+    text.contains('|')
+        && text
+            .split('|')
+            .map(str::trim)
+            .any(|cell| !cell.is_empty() && !cell.chars().all(|c| c == '-' || c == ':'))
+}
+
+fn table_cells(text: &str) -> Vec<&str> {
+    text.trim_matches('|')
+        .split('|')
+        .map(str::trim)
+        .filter(|cell| !cell.is_empty())
+        .collect()
+}
+
 fn recent_file_path() -> Option<PathBuf> {
+    // Recent-document metadata is app-local and may be unavailable on non-Windows platforms.
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .map(|root| root.join("IdeaPad").join("recent.txt"))
@@ -672,6 +743,11 @@ impl App for IdeaPad {
                         self.current_path = Some(path.clone());
                         self.add_recent(&path);
                         self.status = format!("Saved {}", path.display());
+                        if self.pending_close {
+                            self.pending_close = false;
+                            self.close_confirming = false;
+                            ui.close_window();
+                        }
                     }
                     Err(error) => self.status = format!("Save failed: {error}"),
                 }
@@ -928,10 +1004,34 @@ impl App for IdeaPad {
                         ui.row().gap(10.0).justify_end().children(|ui| {
                             if ui.button("Cancel").clicked() {
                                 self.close_confirming = false;
+                                self.pending_close = false;
                                 ui.close_dialog("unsaved-close");
+                            }
+                            if ui.button("Save").clicked() {
+                                if let Some(path) = self.current_path.clone() {
+                                    match std::fs::write(&path, &self.draft) {
+                                        Ok(_) => {
+                                            self.baseline_draft = self.draft.clone();
+                                            self.add_recent(&path);
+                                            self.pending_close = false;
+                                            self.close_confirming = false;
+                                            ui.close_dialog("unsaved-close");
+                                            ui.close_window();
+                                        }
+                                        Err(error) => self.status = format!("Save failed: {error}"),
+                                    }
+                                } else {
+                                    ui.show_file_dialog(
+                                        "save-as",
+                                        FileDialog::save_file()
+                                            .file_name("IdeaPad.md")
+                                            .filter("Markdown", &["md"]),
+                                    );
+                                }
                             }
                             if ui.button("Discard and Close").danger().clicked() {
                                 self.close_confirming = false;
+                                self.pending_close = false;
                                 ui.close_dialog("unsaved-close");
                                 ui.close_window();
                             }
@@ -944,6 +1044,7 @@ impl App for IdeaPad {
     fn close_requested(&mut self, _window: Window) -> bool {
         if self.is_dirty() {
             self.close_confirming = true;
+            self.pending_close = true;
             false
         } else {
             true
@@ -962,9 +1063,10 @@ fn find_next_match(
         *status = "Enter text to find".into();
         return;
     }
-    let from = ui
-        .text_selection(editor)
-        .map(|selection| selection.range().end)
+    let selection = ui.text_selection(editor).map(|selection| selection.range());
+    let from = selection
+        .as_ref()
+        .map(|range| range.end)
         .unwrap_or(0)
         .min(draft.len());
     let found = draft
@@ -973,7 +1075,9 @@ fn find_next_match(
     let found = found.or_else(|| draft.find(find));
     if let Some(start) = found {
         ui.select_text(editor, start..start + find.len());
-        *status = "Match selected".into();
+        let index = draft[..start].matches(find).count() + 1;
+        let total = draft.matches(find).count();
+        *status = format!("Match {index} of {total}");
     } else {
         *status = "No matches found".into();
     }
@@ -990,16 +1094,19 @@ fn find_previous_match(
         *status = "Enter text to find".into();
         return;
     }
-    let caret = ui
-        .text_selection(editor)
-        .map(|selection| selection.range().start)
+    let selection = ui.text_selection(editor).map(|selection| selection.range());
+    let caret = selection
+        .as_ref()
+        .map(|range| range.start)
         .unwrap_or(draft.len())
         .min(draft.len());
     let found = draft.get(..caret).and_then(|head| head.rfind(find));
     let found = found.or_else(|| draft.rfind(find));
     if let Some(start) = found {
         ui.select_text(editor, start..start + find.len());
-        *status = "Match selected".into();
+        let index = draft[..start].matches(find).count() + 1;
+        let total = draft.matches(find).count();
+        *status = format!("Match {index} of {total}");
     } else {
         *status = "No matches found".into();
     }
@@ -1065,7 +1172,8 @@ fn write_text_pdf(path: &Path, markdown: &str) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), cpui::Error> {
-    let icon = Bitmap::from_png(include_bytes!("../icon.png")).expect("embedded icon.png is valid");
+    let icon = Bitmap::from_png(include_bytes!("../icon-256.png"))
+        .expect("embedded icon-256.png is valid");
     cpui::run(
         Options::new(format!(
             "IdeaPad v{APP_VERSION} — Build {BUILD_NUMBER} {BUILD_TYPE}"

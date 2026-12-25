@@ -68,7 +68,7 @@ The release executable is generated under `target\release\`.
    .\installer\build-release.ps1
    ```
 
-The script builds `target\release\IdeaPad.exe` and creates `dist\IdeaPad-0.1.1-Setup.exe`.
+The script builds `target\release\IdeaPad.exe` and creates `dist\IdeaPad-0.1.2-Setup.exe`.
 
 The installer project is [installer\IdeaPad.iss](installer/IdeaPad.iss). Update `AppVersion` and `Cargo.toml` together for later releases.
 
