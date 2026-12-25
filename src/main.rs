@@ -8,8 +8,8 @@ use pulldown_cmark::{Parser, html};
 use std::path::{Path, PathBuf};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const BUILD_NUMBER: &str = "1013";
-const BUILD_TYPE: &str = "Development";
+const BUILD_NUMBER: &str = "1014";
+const BUILD_TYPE: &str = "Release";
 
 #[derive(Clone, PartialEq, Eq)]
 enum PendingDocumentAction {
